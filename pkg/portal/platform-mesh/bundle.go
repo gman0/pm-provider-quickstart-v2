@@ -1,4 +1,4 @@
-package kcp
+package platformmesh
 
 import (
 	"bytes"
@@ -39,6 +39,7 @@ metadata:
 spec:
   providerRef:
     name: {{ .ProviderName }}
+  accessURL: {{ .AccessURL }}
   accessTokenSecretRef:
     name: {{ .IdentityName }}-token
     namespace: default
@@ -48,6 +49,7 @@ spec:
 type BundleInput struct {
 	IdentityName string
 	AccessToken  string
+	AccessURL    string
 	ProviderName string
 	CABundle     string
 }

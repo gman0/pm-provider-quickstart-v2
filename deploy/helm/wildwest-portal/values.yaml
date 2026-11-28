@@ -20,6 +20,10 @@ rbac:
 
 env:
   namespace: wildwest
+  # External URL of the user-side access SDK /access endpoint. Portal
+  # stamps this into every generated ProviderAccessRequest.spec.accessURL.
+  # Required.
+  accessURL: ""
 
 # CA bundle to stamp into the generated Provider's spec.remote.caBundle so PM
 # accepts the wildwest /access endpoint's TLS. Portal reads the Secret on

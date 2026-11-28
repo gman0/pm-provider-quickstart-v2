@@ -6,7 +6,7 @@ export default function Header({ right }: { right?: ReactNode }) {
       <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
         <div className="text-xl font-semibold tracking-tight">
           <span className="mr-2">🌵</span>
-          Wildest Co.
+          Wildwest Co.
           <span className="ml-2">🌵</span>
         </div>
         <div className="text-sm text-neutral-600">{right}</div>

@@ -3,8 +3,7 @@
 Build pm-access:
 
 ```
-podman build -t localhost:5001/platform-mesh-access -f ~/ws/platform-mesh/sdk/access/Dockerfile ~/ws/platform-mesh
-podman push localhost:5001/platform-mesh-access
+podman build -t localhost:5001/platform-mesh-sdk-access -f ~/ws/platform-mesh/sdk/access/Dockerfile ~/ws/platform-mesh && podman push localhost:5001/platform-mesh-sdk-access
 ```
 
 Build api-syncagent-deployer
@@ -199,19 +198,31 @@ helm upgrade --install flux oci://ghcr.io/fluxcd-community/charts/flux2 \
 (provider) Deploy pm-access:
 
 ```
-NODE_IP=(podman inspect wildwest-provider-control-plane --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}') \
-  helm upgrade --install platform-mesh-access-sdk \
-    ~/ws/platform-mesh/charts/platform-mesh-access-sdk \
-    -n wildwest --create-namespace \
-    --set image.registry=localhost:5001 \
-    --set image.repository=platform-mesh-access \
-    --set image.tag=latest --set image.pullPolicy=Always \
-    --set tls.enabled=false \
-    --set service.type=ClusterIP \
-    --set publicUrl=https://$NODE_IP:32000/pm \
-    --set httpRoute.enabled=true \
-    --set httpRoute.pathPrefix=/pm \
-    --set-json 'httpRoute.parentRefs=[{"group":"gateway.networking.k8s.io","kind":"Gateway","name":"shared","namespace":"envoy-gateway-system"}]'
+helm upgrade --install platform-mesh-sdk-access-crds \
+  ~/ws/platform-mesh/charts/platform-mesh-sdk-access-crds \
+  -n wildwest --create-namespace
+
+helm upgrade --install platform-mesh-sdk-access-controller \
+  ~/ws/platform-mesh/charts/platform-mesh-sdk-access-controller \
+  -n wildwest --create-namespace \
+  --set image.registry=localhost:5001 \
+  --set image.repository=platform-mesh-sdk-access \
+  --set image.tag=latest --set image.pullPolicy=Always
+
+helm upgrade --install platform-mesh-sdk-access-server \
+  ~/ws/platform-mesh/charts/platform-mesh-sdk-access-server \
+  -n wildwest --create-namespace \
+  --set image.registry=localhost:5001 \
+  --set image.repository=platform-mesh-sdk-access \
+  --set image.tag=latest --set image.pullPolicy=Always \
+  --set tls.enabled=false \
+  --set service.type=ClusterIP \
+  --set pathPrefix=/pm \
+  --set httpRoute.enabled=true \
+  --set httpRoute.pathPrefix=/pm \
+  --set-json 'httpRoute.hostnames=["wildwest.127-0-0-1.sslip.io"]' \
+  --set-json 'httpRoute.parentRefs=[{"group":"gateway.networking.k8s.io","kind":"Gateway","name":"shared","namespace":"envoy-gateway-system"}]'
+
 ```
 
 (provider) Deploy api-syncagent-deployer
@@ -252,6 +263,7 @@ helm \
   --set image.repository=localhost:5001/provider-quickstart-v2-portal \
   --set image.tag=latest --set image.pullPolicy=Always \
   --set env.namespace=wildwest \
+  --set env.accessURL=https://wildwest.127-0-0-1.sslip.io:32000/pm \
   --set service.type=ClusterIP \
   --set httpRoute.enabled=true \
   --set-json 'httpRoute.parentRefs=[{"group":"gateway.networking.k8s.io","kind":"Gateway","name":"shared","namespace":"envoy-gateway-system"}]' \
@@ -344,6 +356,7 @@ apiVersion: providers.platform-mesh.io/v1alpha1
 metadata:
   name: wildwest
 spec:
+  accessURL: https://$NODE_IP:32000/pm
   accessTokenSecretRef:
     name: wildwest-token
     namespace: default

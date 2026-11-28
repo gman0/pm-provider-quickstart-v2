@@ -7,7 +7,7 @@ import (
 	"github.com/gman0/provider-quickstart-v2/pkg/portal/auth"
 	"github.com/gman0/provider-quickstart-v2/pkg/portal/config"
 	"github.com/gman0/provider-quickstart-v2/pkg/portal/db"
-	"github.com/gman0/provider-quickstart-v2/pkg/portal/kcp"
+	platformmesh "github.com/gman0/provider-quickstart-v2/pkg/portal/platform-mesh"
 	"github.com/gman0/provider-quickstart-v2/pkg/portal/profile"
 	"github.com/gman0/provider-quickstart-v2/pkg/portal/wildwest"
 )
@@ -15,10 +15,10 @@ import (
 type Server struct {
 	cfg   *config.Config
 	store *db.Store
-	kcp   *kcp.Client
+	kcp   *platformmesh.Client
 }
 
-func New(cfg *config.Config, store *db.Store, k *kcp.Client) *Server {
+func New(cfg *config.Config, store *db.Store, k *platformmesh.Client) *Server {
 	return &Server{cfg: cfg, store: store, kcp: k}
 }
 
@@ -44,7 +44,7 @@ func (s *Server) Handler() http.Handler {
 	}
 	authHandlers.Register(mux)
 	profile.New(s.store).Register(mux)
-	wildwest.New(s.store, s.kcp).Register(mux)
+	wildwest.New(s.store, s.kcp, s.cfg.AccessURL).Register(mux)
 
 	mux.Handle("/", spaHandler())
 

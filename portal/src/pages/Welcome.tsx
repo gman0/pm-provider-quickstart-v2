@@ -45,7 +45,7 @@ export default function Welcome({ onOpenAdmin }: { onOpenAdmin: () => void }) {
             <div className="text-base font-medium">Platform Mesh integration</div>
             <p className="mt-2 max-w-2xl text-sm text-neutral-600">
               Mint access tokens that let your Platform Mesh accounts consume
-              Wildest Co. APIs directly. Manage tokens, see active bindings,
+              Wildwest Co. APIs directly. Manage tokens, see active bindings,
               and revoke anytime.
             </p>
             <button

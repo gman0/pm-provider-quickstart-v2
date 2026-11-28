@@ -1,4 +1,4 @@
-package kcp
+package platformmesh
 
 import (
 	"context"
@@ -84,6 +84,20 @@ func (c *Client) FetchCABundle(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("key %q missing in secret %s/%s", c.CABundleRef.Key, c.CABundleRef.Namespace, c.CABundleRef.Name)
 	}
 	return string(v), nil
+}
+
+// DeleteAccessTokenSecret deletes the owned token Secret for the given
+// AccessIdentity. The access SDK observes the deletion and mints a
+// fresh (tokenID, HMAC) into a new Secret; call FetchToken afterwards
+// to read the new access token. Returns nil if the Secret is already
+// absent.
+func (c *Client) DeleteAccessTokenSecret(ctx context.Context, identityName string) error {
+	secretName := identityName + "-access-token"
+	err := c.Core.CoreV1().Secrets(c.Namespace).Delete(ctx, secretName, metav1.DeleteOptions{})
+	if apierrors.IsNotFound(err) {
+		return nil
+	}
+	return err
 }
 
 // FetchToken reads the plaintext pma1 token from the Secret owned by the

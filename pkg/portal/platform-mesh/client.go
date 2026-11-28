@@ -1,4 +1,4 @@
-package kcp
+package platformmesh
 
 import (
 	"k8s.io/apimachinery/pkg/runtime/schema"

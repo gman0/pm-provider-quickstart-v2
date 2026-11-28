@@ -14,23 +14,25 @@ import (
 
 	"github.com/gman0/provider-quickstart-v2/pkg/portal/auth"
 	"github.com/gman0/provider-quickstart-v2/pkg/portal/db"
-	"github.com/gman0/provider-quickstart-v2/pkg/portal/kcp"
+	platformmesh "github.com/gman0/provider-quickstart-v2/pkg/portal/platform-mesh"
 )
 
 
 type Handlers struct {
-	Store *db.Store
-	KCP   *kcp.Client
+	Store     *db.Store
+	KCP       *platformmesh.Client
+	AccessURL string
 }
 
-func New(store *db.Store, k *kcp.Client) *Handlers {
-	return &Handlers{Store: store, KCP: k}
+func New(store *db.Store, k *platformmesh.Client, accessURL string) *Handlers {
+	return &Handlers{Store: store, KCP: k, AccessURL: accessURL}
 }
 
 func (h *Handlers) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/tokens", auth.Required(h.Store, h.listTokens))
 	mux.HandleFunc("POST /api/tokens", auth.Required(h.Store, h.createToken))
 	mux.HandleFunc("GET /api/tokens/{identity}/bundle", auth.Required(h.Store, h.tokenBundle))
+	mux.HandleFunc("POST /api/tokens/{identity}/rotate", auth.Required(h.Store, h.rotateToken))
 	mux.HandleFunc("DELETE /api/tokens/{identity}", auth.Required(h.Store, h.deleteToken))
 
 	mux.HandleFunc("GET /api/accesses", auth.Required(h.Store, h.listAccesses))
@@ -140,7 +142,7 @@ func (h *Handlers) createToken(w http.ResponseWriter, r *http.Request) {
 		auth.WriteErr(w, http.StatusInternalServerError, "ca bundle read failed")
 		return
 	}
-	bundle, err := kcp.RenderBundle(kcp.BundleInput{IdentityName: id.Name, AccessToken: token, CABundle: caBundle})
+	bundle, err := platformmesh.RenderBundle(platformmesh.BundleInput{IdentityName: id.Name, AccessToken: token, AccessURL: h.AccessURL, CABundle: caBundle})
 	if err != nil {
 		slog.Error("render bundle", "err", err)
 		auth.WriteErr(w, http.StatusInternalServerError, "bundle failed")
@@ -181,7 +183,46 @@ func (h *Handlers) tokenBundle(w http.ResponseWriter, r *http.Request) {
 		auth.WriteErr(w, http.StatusInternalServerError, "ca bundle read failed")
 		return
 	}
-	bundle, err := kcp.RenderBundle(kcp.BundleInput{IdentityName: name, AccessToken: token, CABundle: caBundle})
+	bundle, err := platformmesh.RenderBundle(platformmesh.BundleInput{IdentityName: name, AccessToken: token, AccessURL: h.AccessURL, CABundle: caBundle})
+	if err != nil {
+		auth.WriteErr(w, http.StatusInternalServerError, "bundle failed")
+		return
+	}
+	auth.WriteJSON(w, http.StatusOK, createTokenResponse{
+		Identity:    name,
+		Note:        id.Note,
+		AccessToken: token,
+		Bundle:      bundle,
+	})
+}
+
+func (h *Handlers) rotateToken(w http.ResponseWriter, r *http.Request) {
+	user := auth.UserFromContext(r.Context())
+	name := r.PathValue("identity")
+
+	id, err := h.KCP.GetIdentity(r.Context(), name)
+	if err != nil {
+		h.k8sErr(w, err, "get identity")
+		return
+	}
+	if !h.userOwns(r.Context(), user.ID, id.Name) {
+		auth.WriteErr(w, http.StatusNotFound, "not found")
+		return
+	}
+
+	token, err := RotateIdentityToken(r.Context(), h.KCP, name, 5*time.Second)
+	if err != nil {
+		slog.Error("rotate token", "err", err)
+		auth.WriteErr(w, http.StatusInternalServerError, "rotation failed")
+		return
+	}
+	caBundle, err := h.KCP.FetchCABundle(r.Context())
+	if err != nil {
+		slog.Error("fetch ca bundle", "err", err)
+		auth.WriteErr(w, http.StatusInternalServerError, "ca bundle read failed")
+		return
+	}
+	bundle, err := platformmesh.RenderBundle(platformmesh.BundleInput{IdentityName: name, AccessToken: token, AccessURL: h.AccessURL, CABundle: caBundle})
 	if err != nil {
 		auth.WriteErr(w, http.StatusInternalServerError, "bundle failed")
 		return

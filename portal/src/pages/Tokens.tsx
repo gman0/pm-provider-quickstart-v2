@@ -47,6 +47,16 @@ export default function Tokens() {
     onError: (e: Error) => setErr(e.message),
   });
 
+  const rotateMut = useMutation({
+    mutationFn: (identity: string) =>
+      api<BundleResponse>(`/api/tokens/${identity}/rotate`, { method: 'POST' }),
+    onSuccess: (data) => {
+      setShown({ ...data, fresh: true });
+      qc.invalidateQueries({ queryKey: ['tokens'] });
+    },
+    onError: (e: Error) => setErr(e.message),
+  });
+
   const deleteMut = useMutation({
     mutationFn: (identity: string) => api(`/api/tokens/${identity}`, { method: 'DELETE' }),
     onSuccess: (_, identity) => {
@@ -173,7 +183,20 @@ export default function Tokens() {
                       onClick={(e) => {
                         e.stopPropagation();
                         const label = t.note || t.tokenID || t.identity;
-                        if (confirm(`Revoke token "${label}"? Existing Accesses keep working until deleted individually.`)) {
+                        if (confirm(`Rotate token "${label}"? The previous access token will stop working; existing Accesses are unaffected.`)) {
+                          setErr(null);
+                          rotateMut.mutate(t.identity);
+                        }
+                      }}
+                      className="mr-3 text-xs text-neutral-700 hover:underline"
+                    >
+                      Rotate
+                    </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const label = t.note || t.tokenID || t.identity;
+                        if (confirm(`Revoke token "${label}"? This deletes the AccessIdentity and cascade-deletes all its Accesses and their kubeconfig Secrets.`)) {
                           deleteMut.mutate(t.identity);
                         }
                       }}

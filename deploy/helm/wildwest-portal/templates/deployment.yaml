@@ -43,6 +43,8 @@ spec:
               value: /data/portal.db
             - name: PORTAL_NAMESPACE
               value: {{ .Values.env.namespace | quote }}
+            - name: PORTAL_ACCESS_URL
+              value: {{ required "env.accessURL is required: external URL of the user-side access SDK /access endpoint" .Values.env.accessURL | quote }}
             {{- if .Values.caBundle.enabled }}
             - name: PORTAL_CABUNDLE_NAMESPACE
               value: {{ .Values.caBundle.secretRef.namespace | quote }}

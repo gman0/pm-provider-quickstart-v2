@@ -12,7 +12,7 @@ import (
 
 	"github.com/gman0/provider-quickstart-v2/pkg/portal/config"
 	"github.com/gman0/provider-quickstart-v2/pkg/portal/db"
-	"github.com/gman0/provider-quickstart-v2/pkg/portal/kcp"
+	platformmesh "github.com/gman0/provider-quickstart-v2/pkg/portal/platform-mesh"
 	"github.com/gman0/provider-quickstart-v2/pkg/portal/server"
 )
 
@@ -38,12 +38,12 @@ func main() {
 		os.Exit(1)
 	}
 
-	kcpClient, err := kcp.New(cfg.Namespace)
+	kcpClient, err := platformmesh.New(cfg.Namespace)
 	if err != nil {
 		slog.Error("kcp client", "err", err)
 		os.Exit(1)
 	}
-	kcpClient.CABundleRef = kcp.SecretRef{
+	kcpClient.CABundleRef = platformmesh.SecretRef{
 		Namespace: cfg.CABundleNamespace,
 		Name:      cfg.CABundleName,
 		Key:       cfg.CABundleKey,
